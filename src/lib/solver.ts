@@ -285,7 +285,7 @@ export function distribute(input: SolverInput): DistributionResult {
 
   const anneal = (start: number[]): number[] => {
     const a = start.slice()
-    let cur = costOf(a)
+    const cur = costOf(a)
     let curCost = cur.hard * HARD_WEIGHT + cur.soft
     let best = a.slice()
     let bestCost = curCost

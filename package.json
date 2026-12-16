@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo": "vite --open /Team-Randomizer-Demo.html",
+    "test": "vitest run && npm run test:demo",
+    "test:demo": "node --test demo.test.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
