@@ -17,13 +17,25 @@ function openDemo() {
     },
   }
   return runInNewContext(
-    script + '\n;({ state: S, solve, splitCSV, csv, excel, readXlsx, job, audit, person })',
+    script + '\n;({ state: S, solve, splitCSV, csv, excel, readXlsx, job, jobFields, audit, person })',
     {
       document, localStorage: { getItem: () => null, setItem() {} },
       Blob, TextEncoder, TextDecoder, DecompressionStream, structuredClone,
     },
   )
 }
+
+test('список должностей объединяет стандартные и импортированные значения без дублей', () => {
+  const { state, jobFields } = openDemo()
+  state.people = [{ job: 'инженер‑программист' }, { job: 'UX & UI' }, { job: 'ux & ui' }, { job: '' }]
+  const fields = jobFields('')
+  assert.match(fields, /<select id="jb"/)
+  assert.deepEqual(Array.from(fields.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g), match => match[1]), [
+    'Не указана', 'Программист', 'Инженер-программист', 'Старший инженер-программист',
+    'Ведущий инженер-программист', 'UX &amp; UI', 'Указать другую…',
+  ])
+  assert.match(jobFields('ux & ui'), /<option value="ux &amp; ui" selected>/)
+})
 
 test('24 участника распределяются без потерь и повторов, seed воспроизводит результат', () => {
   const { state, solve, audit, person } = openDemo()

@@ -420,16 +420,38 @@ function rows(){
  $('all').checked=list.length>0&&count===list.length;$('all').indeterminate=count>0&&count!==list.length;$('all').disabled=!list.length
  $('rows').innerHTML=list.map(p=>'<tr class="'+(p.selected?'':'dim')+'"><td><input aria-label="'+esc(p.name)+'" type="checkbox" '+(p.selected?'checked':'')+' onchange="person('+p.id+').selected=this.checked;changed()"></td><td>'+btn(esc(p.name),'editPerson('+p.id+')','namebtn')+'</td><td>'+gradeTag(p)+'</td><td>'+esc(p.origin||'—')+'</td><td class="muted">'+esc(p.key||'—')+'</td>'+p.extra.map(v=>'<td>'+esc(v)+'</td>').join('')+'<td>'+btn(icon('edit'),'editPerson('+p.id+')','square quiet','aria-label="Изменить '+esc(p.name)+'"')+'</td></tr>').join('')||'<tr><td class="empty" colspan="'+(6+S.columns.length)+'">'+(S.people.length?'Никого не нашли':'Добавьте сотрудника или импортируйте таблицу')+'</td></tr>'
 }
+function jobFields(current){
+ const titles=new Map(jobs.map((name,i)=>[name,title(i)]))
+ for(const {job} of S.people){
+  const key=norm(job)
+  if(key&&!titles.has(key))titles.set(key,job)
+ }
+ // Preserve the spelling of an imported value when editing an existing record.
+ if(current)titles.set(norm(current),current)
+ const options=Array.from(titles.values(),name=>opt(name,name,current)).join('')
+ const picker='<select id="jb" onchange="toggleCustomJob(this)">'+opt('','Не указана',current)+options+'<option data-custom>Указать другую…</option></select>'
+ return ctrl('Должность / уровень',picker,true)+
+  '<div id="customJobField" class="span" hidden>'+ctrl('Название должности',inp('customJob'))+'</div>'
+}
+function toggleCustomJob(picker){
+ const custom=picker.selectedOptions[0].hasAttribute('data-custom')
+ $('customJobField').hidden=!custom
+ if(custom)$('customJob').focus()
+}
 function editPerson(id=0){
  const p=person(id)||{name:'',job:'',origin:'',key:'',extra:[],selected:true}
- popup(id?'Изменить сотрудника':'Новый сотрудник','<div class="form">'+ctrl('Имя и фамилия',inp('nm',p.name,'required maxlength="140" placeholder="Имя и фамилия"'),true)+ctrl('Должность / уровень',inp('jb',p.job,'list="jobs" placeholder="Выберите или введите"')+'<datalist id="jobs">'+[...new Set([...jobs.map((_,i)=>title(i)),...S.people.map(p=>p.job).filter(Boolean)])].map(l=>opt(l,l,'')).join('')+'</datalist>',true)+ctrl('Исходная команда',inp('og',p.origin,'list="orig" placeholder="Команда или Epic Link"')+'<datalist id="orig">'+[...new Set(S.people.map(p=>p.origin).filter(Boolean))].map(l=>opt(l,l,'')).join('')+'</datalist>')+ctrl('Ключ Jira',inp('ky',p.key,'placeholder="Необязательно"'))+S.columns.map((x,i)=>ctrl(esc(x),inp('ex'+i,p.extra[i]||''))).join('')+check('sel',p.selected,'Участвует в распределении')+'</div>',(id?btn('Удалить','removePerson('+id+')','danger quiet'):'')+btn(id?'Сохранить':'Добавить','savePerson('+id+')','primary'))
+ popup(id?'Изменить сотрудника':'Новый сотрудник','<div class="form">'+ctrl('Имя и фамилия',inp('nm',p.name,'required maxlength="140" placeholder="Имя и фамилия"'),true)+
+ jobFields(p.job)+
+ ctrl('Исходная команда',inp('og',p.origin,'list="orig" placeholder="Команда или Epic Link"')+'<datalist id="orig">'+[...new Set(S.people.map(p=>p.origin).filter(Boolean))].map(l=>opt(l,l,'')).join('')+'</datalist>')+ctrl('Ключ Jira',inp('ky',p.key,'placeholder="Необязательно"'))+S.columns.map((x,i)=>ctrl(esc(x),inp('ex'+i,p.extra[i]||''))).join('')+check('sel',p.selected,'Участвует в распределении')+'</div>',(id?btn('Удалить','removePerson('+id+')','danger quiet'):'')+btn(id?'Сохранить':'Добавить','savePerson('+id+')','primary'))
  $('nm').focus()
 }
 const val=id=>$(id).value.trim()
 function duplicate(p,list){return list.some(x=>x.id!==p.id&&((p.key&&norm(x.key)===norm(p.key))||(norm(x.name)===norm(p.name)&&norm(x.origin)===norm(p.origin)&&(!p.key||!x.key))))}
 function savePerson(id){
- const p={id:id||S.next,name:val('nm'),origin:val('og'),key:val('ky'),job:val('jb'),selected:$('sel').checked,extra:S.columns.map((x,i)=>val('ex'+i))}
+ const custom=!$('customJobField').hidden
+ const p={id:id||S.next,name:val('nm'),origin:val('og'),key:val('ky'),job:val(custom?'customJob':'jb'),selected:$('sel').checked,extra:S.columns.map((x,i)=>val('ex'+i))}
  if(!p.name)return error('Введите имя сотрудника.')
+ if(custom&&!p.job)return error('Введите должность или выберите «Не указана».')
  if(duplicate(p,S.people))return error('Сотрудник с таким ключом либо именем и командой уже есть.')
  if(id)Object.assign(person(id),p);else{S.next++;S.people.unshift(p)}
  query='';closeBox();changed();toast(id?'Изменения сохранены':'Сотрудник добавлен')
